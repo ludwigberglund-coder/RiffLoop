@@ -44,7 +44,10 @@ struct ProjectStore: Sendable {
             return (manifest.project, clips)
         }
         do { return try materialize(current) } catch {
-            guard let recovered = try? materialize(previous) else { throw error }
+            // A transient read/permissions failure must not roll back a healthy project.
+            let code = (error as? CocoaError)?.code
+            guard error is DecodingError || code == .fileReadNoSuchFile || code == .fileReadCorruptFile,
+                  let recovered = try? materialize(previous) else { throw error }
             // Restore the verified snapshot so the next autosave cannot promote corrupt metadata.
             let data = try Data(contentsOf: folder(id).appendingPathComponent(previous))
             try? data.write(to: folder(id).appendingPathComponent(current), options: .atomic)
@@ -55,6 +58,12 @@ struct ProjectStore: Sendable {
     func save(_ project: Project, clips: [UUID: Clip]) throws {
         let dir = folder(project.id)
         let fm = FileManager.default
+        // Edits made from the library may target a project whose PCM has never been opened.
+        // Verify it before replacing either generation with metadata-only changes.
+        if clips.isEmpty && !project.tracks.isEmpty {
+            let (verified, _) = try load(project.id)
+            guard verified.tracks == project.tracks else { throw CocoaError(.fileReadCorruptFile) }
+        }
         let old = (try? read(project.id, current)) ?? (try? read(project.id, previous))
         var manifest = ProjectManifest(project: project)
         var pending: [UUID: Clip] = [:]
@@ -159,7 +168,7 @@ struct ProjectManifest: Codable {
               Set(p.tracks.map(\.id)).count == p.tracks.count,
               Set(p.tracks.map(\.clipID)) == Set(assets.keys),
               (8_000...192_000).contains(p.sampleRate),
-              (0...limit).contains(p.loopFrames), p.tracks.isEmpty || p.loopFrames > 0,
+              (0...limit).contains(p.loopFrames), p.tracks.isEmpty == (p.loopFrames == 0),
               (25...200).contains(p.speed), (-12...12).contains(p.semitones), (-100...100).contains(p.cents),
               (20...400).contains(p.bpm), (1...32).contains(p.beats), [1,2,4,8,16,32].contains(p.denominator),
               (0...8).contains(p.countIn), (0...1).contains(p.clickVolume), (0...4).contains(p.master),
@@ -173,8 +182,9 @@ struct ProjectManifest: Codable {
         for t in p.tracks {
             guard let asset = assets[t.clipID], t.name.utf8.count <= 4096, (0...31).contains(t.color),
                   (0...4).contains(t.volume), (-1...1).contains(t.pan), (1...16).contains(t.cycles),
-                  t.start >= 0, t.start < t.end, t.end <= asset.frames, (-limit...limit).contains(t.offset), (-limit...limit).contains(t.originalOffset ?? 0),
-                  (0...limit).contains(t.fadeIn), (0...limit).contains(t.fadeOut),
+                  t.start >= 0, t.start < t.end, t.end <= asset.frames, (-(limit * 16)...(limit * 16)).contains(t.offset), (-limit...limit).contains(t.originalOffset ?? 0),
+                  (-(limit * 16)...(limit * 16)).contains(t.originalOffset ?? 0),
+                  (0...asset.frames).contains(t.fadeIn), (0...asset.frames).contains(t.fadeOut),
                   t.waveform.count <= 4096, t.waveform.allSatisfy({ (0...1).contains($0) }) else { throw invalid }
         }
     }

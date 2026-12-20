@@ -83,11 +83,17 @@ extension StudioModel {
         transact({ store -> ([Project], (Project, [UUID: Clip])?) in
             let all = try store.list().sorted { $0.modified > $1.modified }
             let selected = all.first { $0.id == last } ?? all.first
-            return (all, try selected.map { try store.load($0.id) })
+            return (all, selected.flatMap { try? store.load($0.id) })
         }) { [self] all, loaded in
             projects = all
             if let loaded { install(loaded.0, clips: loaded.1, saved: true) }
-            else { install(project, clips: [:], saved: false) }
+            else {
+                if !all.isEmpty {
+                    message = t("Kunde inte läsa senaste projektet. Övriga projekt finns i biblioteket.",
+                                "Couldn't read the last project. Other projects are available in the library.")
+                }
+                install(project, clips: [:], saved: false)
+            }
         }
     }
 

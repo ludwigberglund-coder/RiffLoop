@@ -15,6 +15,9 @@ struct StudioSettings: View {
     var body: some View {
         Form {
             Section {
+                if model.inputs.isEmpty {
+                    Button(model.t("Aktivera mikrofon", "Enable microphone"), action: model.enableInput)
+                }
                 Picker(model.t("Ingång", "Input"), selection: Binding(get: { model.selectedInput }, set: model.selectInput)) {
                     ForEach(model.inputs, id: \.self) { Text($0).tag($0) }
                 }.disabled(model.inputs.isEmpty)
@@ -30,7 +33,7 @@ struct StudioSettings: View {
                     OutputPicker().frame(width: 44, height: 44)
                     #endif
                 }
-                Toggle(model.t("Medhörning", "Monitoring"), isOn: $model.preferences.monitoring)
+                Toggle(model.t("Medhörning", "Monitoring"), isOn: Binding(get: { model.preferences.monitoring }, set: model.monitor))
                 if !model.warning.isEmpty { Text(model.warning).foregroundStyle(Ink.dub) }
             } header: {
                 Text(model.t("Ljudenheter", "Audio devices"))
@@ -76,6 +79,17 @@ struct StudioSettings: View {
                 Picker(model.t("Språk", "Language"), selection: $model.preferences.english) {
                     Text("Svenska").tag(false)
                     Text("English").tag(true)
+                }
+                NavigationLink(model.t("Integritet", "Privacy")) {
+                    List {
+                        Text(model.t("Riff Loop använder mikrofonen för inspelning, nivåmätning och valfri medhörning. Du kan ändra behörigheten i iPhones inställningar.",
+                                     "Riff Loop uses the microphone for recording, input metering and optional monitoring. Manage microphone access in iPhone Settings."))
+                        Text(model.t("Projekt och inställningar sparas på enheten. Appen skickar inga inspelningar eller analysdata till utvecklaren. iOS kan inkludera appdata i dina säkerhetskopior.",
+                                     "Projects and settings stay on your device. The app sends no recordings or analytics to the developer. iOS may include app data in your backups."))
+                        Text(model.t("Du väljer själv vart en export skickas. Radera projekt i biblioteket och hantera exporter och säkerhetskopior separat.",
+                                     "You choose where exports go. Delete projects in the library and manage exports and backups separately."))
+                    }
+                    .navigationTitle(model.t("Integritet", "Privacy"))
                 }
                 LabeledContent(model.t("Ledigt utrymme", "Free space"),
                                value: ByteCountFormatter.string(fromByteCount: model.freeBytes, countStyle: .file))

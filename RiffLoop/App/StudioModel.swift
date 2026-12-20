@@ -16,10 +16,10 @@ final class StudioModel: ObservableObject {
         didSet {
             guard !applying, project != oldValue else { return }
             if isCapturing {
-                let click = project.metronome
-                project = oldValue
-                project.metronome = click
-                guard project != oldValue else { return }
+                var allowed = oldValue
+                allowed.metronome = project.metronome
+                if allowed != project { assign(allowed) }
+                guard allowed != oldValue else { return }
             }
             history.record(oldValue, continuous: oldValue.tracks.map(\.id) == project.tracks.map(\.id))
             changed()
@@ -37,7 +37,7 @@ final class StudioModel: ObservableObject {
                 oldValue.stereo != preferences.stereo || oldValue.monitoring != preferences.monitoring ||
                 oldValue.autoLatency != preferences.autoLatency || oldValue.latencyMS != preferences.latencyMS {
                 shutdown()
-                if preferences.monitoring || project.metronome { prepare() }
+                if !suppressRestart && (preferences.monitoring || project.metronome) { prepare() }
             }
             refreshDevices()
         }
@@ -80,7 +80,10 @@ final class StudioModel: ObservableObject {
     var canUndo: Bool { !history.past.isEmpty }
     var canRedo: Bool { !history.future.isEmpty }
 
-    private let audio = LoopAudio()
+    private let audio: StudioAudio
+    private var lastDropouts: UInt32 = 0
+    @Published var dropoutWarning = false
+    private var suppressRestart = false
     let defaults: UserDefaults
     let store: ProjectStore
     let disk = DispatchQueue(label: "RiffLoop.store", qos: .userInitiated)
@@ -89,7 +92,9 @@ final class StudioModel: ObservableObject {
     private var started = false
     private var active = true
 
-    init(store: ProjectStore = ProjectStore(), defaults: UserDefaults = .standard) {
+    init(store: ProjectStore = ProjectStore(), defaults: UserDefaults = .standard,
+         engine: StudioAudio? = nil) {
+        audio = engine ?? LoopAudio()
         self.defaults = defaults
         self.store = store
         var prefs = defaults.data(forKey: "settings").flatMap { try? JSONDecoder().decode(Preferences.self, from: $0) } ?? Preferences()
@@ -101,7 +106,9 @@ final class StudioModel: ObservableObject {
         audio.onInterruption = { [weak self] detail in
             guard let self else { return }
             self.shutdown()
+            self.suppressRestart = true
             self.preferences.monitoring = false
+            self.suppressRestart = false
             self.refreshDevices()
             self.message = detail
         }
@@ -151,6 +158,7 @@ final class StudioModel: ObservableObject {
         taps = TapClock()
         armed = nil
         cycles = 0
+        dropoutWarning = false
         self.clips = data
         assign(value)
         state = value.tracks.isEmpty ? .ready : .stopped
@@ -305,13 +313,14 @@ final class StudioModel: ObservableObject {
         }
     }
 
-    private func beginTake() {
+    func beginTake() {
         refreshSpace()
         let passes = project.tracks.isEmpty ? 0 : cycles
         do {
             let capacity = try RecordingPolicy.budget(project: project, clips: clips, armed: armed,
                                                       cycles: passes, freeBytes: freeBytes, allowed: true)
             guard prepare() else { return }
+            dropoutWarning = false
             recordingTarget = armed
             stopAfterTake = false
             try audio.record(cycles: passes, maxFrames: capacity)
@@ -352,8 +361,9 @@ final class StudioModel: ObservableObject {
         changed(immediate: true)
         if stopAfterTake { audio.stop(); stopAfterTake = false }
         if first {
+            let rate = next.sampleRate
             DispatchQueue.global(qos: .utility).async { [weak self] in
-                let result = Analyzer.analyze(clip, sampleRate: next.sampleRate)
+                let result = Analyzer.analyze(clip, sampleRate: rate)
                 DispatchQueue.main.async {
                     guard let self, !self.busy, self.project.tracks.first?.clipID == key, !self.isCapturing else { return }
                     var edited = self.project
@@ -382,7 +392,7 @@ final class StudioModel: ObservableObject {
         feedback()
         if state == .recording || state == .overdubbing {
             stopAfterTake = true
-            audio.finish()
+            audio.stop()
         } else {
             if state == .counting { audio.cancel() }
             audio.stop()
@@ -397,6 +407,7 @@ final class StudioModel: ObservableObject {
         do {
             try audio.configure(preferences, sampleRate: project.sampleRate)
             try audio.sync(project, clips: clips)
+            lastDropouts = 0
             configured = true
             measuredLatency = audio.latencyMS
             hardwareRate = audio.hardwareRate
@@ -410,9 +421,11 @@ final class StudioModel: ObservableObject {
         } catch { shutdown(); message = error.localizedDescription; return false }
     }
 
-    private func tick() {
+    func tick() {
         let s = audio.poll()
         guard configured else { return }
+        if s.dropouts > lastDropouts && isCapturing { dropoutWarning = true }
+        lastDropouts = s.dropouts
         if state != s.state { state = s.state }
         if frame != s.frame { frame = s.frame }
         if input != s.input { input = s.input }
@@ -438,6 +451,36 @@ final class StudioModel: ObservableObject {
         input = 0
         levels = []
         remaining = 0
+    }
+
+    func enableInput() {
+        #if os(iOS)
+        AVAudioApplication.requestRecordPermission { [weak self] granted in
+            Task { @MainActor in
+                guard let self, self.active else { return }
+                guard granted else { self.show(.permission); return }
+                self.shutdown()
+                self.prepare()
+            }
+        }
+        #endif
+    }
+
+    func monitor(_ enabled: Bool) {
+        #if os(iOS)
+        if enabled {
+            guard AVAudioApplication.shared.recordPermission == .granted else {
+                enableInput()
+                return
+            }
+            guard AudioRoute(.sharedInstance()).safeMonitoring else {
+                message = t("Anslut hörlurar eller ljudkort för medhörning.", "Connect headphones or an interface for monitoring.")
+                return
+            }
+            guard project.speed == 100, project.pitch == 0 else { show(.transformed); return }
+        }
+        #endif
+        preferences.monitoring = enabled
     }
 
     private func feedback() {

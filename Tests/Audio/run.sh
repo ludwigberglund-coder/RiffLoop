@@ -8,4 +8,4 @@ swiftc -O -module-cache-path "${TMPDIR:-/tmp}/riff-audio-cache" -I RiffLoop/Loop
     RiffLoop/Models/Project.swift RiffLoop/LoopEngine/LoopRenderer.swift \
     RiffLoop/Recording/AudioRoute.swift RiffLoop/AudioEngine/LoopAudio.swift \
     Tests/Audio/main.swift "$work/kernel.o" -lc++ -o "$work/audio-test"
-"$work/audio-test"
+"$work/audio-test" "$@"

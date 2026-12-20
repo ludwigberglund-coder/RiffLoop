@@ -78,8 +78,9 @@ struct RLKernel {
     RLReadout s{};
     Command take{};
     RLVoice pending{};
-    I countdown = 0, target = 0, origin = 0, ticks = 0, lastBeat = -1;
+    I countdown = 0, target = 0, origin = 0, ticks = 0, beatOrigin = 0, lastBeat = -1;
     int previousState = 0;
+    bool alignMic = false;
     int clickAge = 0;
     unsigned noise = 32;
     float intensity = 0;
@@ -106,7 +107,10 @@ struct RLKernel {
     void start() {
         s.state = s.length ? 5 : 4;
         origin = s.length ? s.cursor - take.latency : 0;
-        if (!s.length) s.cursor = 0;
+        if (!s.length) {
+            s.cursor = ticks = 0;
+            lastBeat = -1;
+        }
         s.remaining = 0;
         target = s.length && take.cycles ? s.length * take.cycles : take.capacity;
     }
@@ -114,6 +118,9 @@ struct RLKernel {
         if (!capturing() || s.recorded == 0) return;
         if (!s.length) {
             s.length = s.recorded;
+            // Keep the click continuous when a free first take closes
+            // between beats. Stop re-anchors the next play to beat one.
+            beatOrigin = ticks;
             s.cursor = 0;
         }
         s.cycles = int((s.recorded + s.length - 1) / s.length);
@@ -143,6 +150,7 @@ struct RLKernel {
             if (take.pcm) break;
             previousState = s.state;
             take = c;
+            alignMic = true;
             s.token = c.serial;
             s.recorded = 0;
             if (s.length && (c.capacity % s.length || c.cycles * s.length > c.capacity ||
@@ -178,7 +186,7 @@ struct RLKernel {
             if (s.state == 3 || (capturing() && !s.recorded)) cancel();
             finalize();
             s.state = c.op == Stop || !s.length ? 0 : 2;
-            if (c.op == Stop) s.cursor = 0;
+            if (c.op == Stop) s.cursor = beatOrigin = 0;
             lastBeat = -1;
             intensity = 0;
             break;
@@ -188,7 +196,7 @@ struct RLKernel {
     float click() {
         const bool active = mix.click || s.state == 3;
         const double beatFrames = beatLength();
-        const I clock = s.length ? s.cursor : ticks;
+        const I clock = s.length ? s.cursor + beatOrigin : ticks;
         const I beat = I(std::floor(double(clock) / beatFrames));
         s.beat = int(beat % std::max(1,mix.beats));
         if (s.state == 3) s.remaining = int(std::ceil(countdown / beatFrames));
@@ -318,7 +326,8 @@ void rl_render(RLKernel *k, float *left, float *right, int frames) {
     unsigned r = k->inputRead.load(std::memory_order_relaxed);
     // Downstream time stretching changes pull rates while not recording.
     // Drop stale input before monitoring/recording resumes.
-    if (w-r > unsigned(frames)+2048) r = w-frames;
+    if (w-r > unsigned(frames)+(k->alignMic ? 0u : 2048u)) r = w-frames;
+    k->alignMic = false;
     if (k->capturing() && w-r < unsigned(frames)) ++k->underruns;
     for (int i = 0; i < frames; ++i) {
         Pair input = w != r ? k->mic[r++ % ringSize] : Pair{};

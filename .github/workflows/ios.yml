@@ -2,39 +2,61 @@ name: iOS
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
-    runs-on: macos-15
-    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [compact, large]
+    runs-on: macos-26
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Test on iPhone simulators
+      - name: Choose iPhone
         run: |
-          set -eo pipefail
           xcodebuild -version
-          xcrun simctl list devices available
-          python3 - <<'PY' > "$RUNNER_TEMP/phones"
+          python3 - <<'PY' >> "$GITHUB_ENV"
           import json,subprocess
           devices = json.loads(subprocess.check_output(['xcrun','simctl','list','devices','available','-j']))['devices']
           phones = [d for group in devices.values() for d in group if d['name'].startswith('iPhone')]
-          for match in ['Pro Max', 'SE']:
-              choice = next((d for d in phones if match in d['name']), phones[-1])
-              print(choice['udid'])
+          compact = '${{ matrix.size }}' == 'compact'
+          match = 'SE' if compact else 'Pro Max'
+          fallback = next((d for d in phones if 'Pro' not in d['name'] and 'Plus' not in d['name']), phones[-1])
+          choice = next((d for d in phones if match in d['name']), fallback)
+          print("PHONE="+choice['udid'])
+          print("MODEL="+choice['name'])
           PY
-          for device in $(sort -u "$RUNNER_TEMP/phones"); do
-            xcodebuild test -scheme RiffLoop -project RiffLoop.xcodeproj -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/$device.xcresult" 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E 'error:|warning:|Test [Cc]ase|failed|succeeded|SUCCEEDED|FAILED|Executed' || { tail -60 "$RUNNER_TEMP/build.log"; exit 1; }
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$device.xcresult" --output-path "$RUNNER_TEMP/screens/$device"
-          done
+      - name: Build app and tests
+        run: |
+          set -eo pipefail
+          echo "$MODEL"
+          xcrun simctl boot "$PHONE"
+          xcodebuild build-for-testing -scheme RiffLoop -project RiffLoop.xcodeproj -destination "platform=iOS Simulator,id=$PHONE" 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E 'error:|warning:|SUCCEEDED|FAILED' || { tail -60 "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: Boot simulator
+        run: xcrun simctl bootstatus "$PHONE" -b
+      - name: Run unit and interface tests
+        timeout-minutes: 9
+        run: |
+          set -eo pipefail
+          xcodebuild test-without-building -scheme RiffLoop -project RiffLoop.xcodeproj -destination "platform=iOS Simulator,id=$PHONE" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/Tests.xcresult" | tee "$RUNNER_TEMP/test.log"
+      - name: Collect screenshots
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/Tests.xcresult" ]; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Tests.xcresult" --output-path "$RUNNER_TEMP/screens"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: simulator-checks
+          name: simulator-${{ matrix.size }}
           path: |
             ${{ runner.temp }}/screens
             ${{ runner.temp }}/build.log
+            ${{ runner.temp }}/test.log
           retention-days: 2

@@ -65,6 +65,13 @@ let tempo = Analyzer.analyze(clip, sampleRate: 48_000)
 try check(tempo.bpm == 120 && tempo.bpmConfident, "120 BPM impulse train")
 let quiet = Analyzer.analyze(silent, sampleRate: 48_000)
 try check(!quiet.bpmConfident && !quiet.keyConfident && quiet.key == "", "Silence is uncertain")
+var seed: UInt32 = 125
+let noise = (0..<192_000).map { _ -> Float in
+    seed = seed &* 1_664_525 &+ 1_013_904_223
+    return Float(seed) / Float(UInt32.max) - 0.5
+}
+let unpitched = Analyzer.analyze(Clip(samples: noise), sampleRate: 48_000)
+try check(!unpitched.keyConfident && !unpitched.bpmConfident, "Stationary noise is uncertain")
 let major = Analyzer.analyze(signal([261.63, 329.63, 392]), sampleRate: 48_000)
 let minor = Analyzer.analyze(signal([220, 261.63, 329.63]), sampleRate: 48_000)
 try check(major.key == "C" && minor.key == "Am", "Isolated major/minor test tones")
@@ -77,6 +84,7 @@ var p = Project(name: "../test:", loopFrames: clip.frames, tracks: [track], metr
 try store.save(p, clips: clips)
 let loaded = try store.load(p.id)
 try check(loaded.0 == p && loaded.1[id]?.samples == pcm, "Project and Float32 bit-exact round trip")
+let original = p
 var changed = p
 changed.name = "renamed"
 try store.save(changed, clips: [:])
@@ -115,12 +123,16 @@ mustFail("Bad magic") { _ = try store.importArchive(archive) }
 var invalid = p
 invalid.tracks[0].offset = Int.min
 mustFail("Unsafe offsets") { try store.save(invalid, clips: clips) }
+invalid = p
+invalid.tracks[0].originalOffset = Int.min
+mustFail("Unsafe reset offsets") { try store.save(invalid, clips: clips) }
 try store.delete(copy.id)
-try check(try store.list() == [p].map { var a = $0; a.tracks = [track]; return a }, "Delete independent project")
+try check(try store.list() == [original], "Delete independent project")
 
 let wav = try export(.wav, p, clips)[0]
 let audio = try read(wav)
-try check(audio == Array(pcm.enumerated().compactMap { $0.offset.isMultiple(of: 2) ? $0.element : nil }) + Array(audio.prefix(clip.frames)), "WAV repeat exact, metronome excluded, mute honored")
+let expectedLeft = stride(from: 0, to: pcm.count, by: 2).map { pcm[$0] }
+try check(audio == expectedLeft + expectedLeft, "WAV repeat exact, metronome excluded, mute honored")
 let bits = try AVAudioFile(forReading: wav).fileFormat.settings[AVLinearPCMBitDepthKey] as? Int
 try check(bits == 24 && audio.count == clip.frames * 2, "24-bit mix duration")
 let stems = try export(.stems, p, clips)
@@ -155,5 +167,5 @@ for (speed, pitch) in [(25,0), (50,0), (100,12), (200,0), (200,-12)] {
         let peak = ((part * chunk)..<((part + 1) * chunk)).max { abs(out[$0]) < abs(out[$1]) }!
         return peak - (12500 + 24000 * part) * 100 / speed
     }
-    print("Probe: speed \(speed)% pitch \(pitch) transient offsets \(offsets)")
+    try check(offsets.allSatisfy { abs($0) < 720 }, "Speed \(speed)% pitch \(pitch) transient offsets \(offsets) within 15 ms offline")
 }

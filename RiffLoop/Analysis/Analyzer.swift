@@ -39,7 +39,9 @@ enum Analyzer {
             }
         }
         let energy = pulses.reduce(0) { $0 + $1 * $1 }
-        guard energy > 0.01 else { return (120, false) }
+        // Broad stationary noise raises the energy of near-random lags. Require sparse onsets.
+        let sum = pulses.reduce(0, +)
+        guard energy > 0.01, sum * sum < 0.2 * Float(count) * energy else { return (120, false) }
         let scale = 60 * rate / Double(hop)
         let low = Int(scale / 215), high = min(count - 2, Int(scale / 50))
         var scores = [Double](repeating: 0, count: high + 2)

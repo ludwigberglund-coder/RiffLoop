@@ -131,7 +131,9 @@ struct StudioView: View {
             .disabled(model.busy)
             .overlay { if model.busy { ProgressView().padding(20).background(Ink.raised, in: Circle()) } }
             .presentationDragIndicator(.visible)
+            .studioError(model, visible: sheet != nil)
         }
+        .studioError(model, visible: sheet == nil)
     }
 
     private func queue(_ kind: ExportKind, id: UUID? = nil) {
@@ -239,7 +241,10 @@ struct StudioView: View {
 
     private func transport(compact: Bool) -> some View {
         VStack(spacing: compact ? 4 : 12) {
-            if !model.warning.isEmpty {
+            if model.dropoutWarning {
+                Text(model.t("Ljudbortfall. Prova större buffert.", "Audio dropout. Try a larger buffer."))
+                    .font(.caption).foregroundStyle(Ink.record)
+            } else if !model.warning.isEmpty {
                 Button { sheet = .settings } label: {
                     Text(model.warning).font(.caption).foregroundStyle(Ink.dub)
                         .lineLimit(2).minimumScaleFactor(0.8)
@@ -304,5 +309,14 @@ struct StudioView: View {
                 .disabled(model.capturing)
             }
         }
+    }
+}
+
+private extension View {
+    @MainActor func studioError(_ model: StudioModel, visible: Bool) -> some View {
+        alert("Riff Loop", isPresented: Binding(get: { visible && model.message != nil },
+                                              set: { if !$0 && visible { model.message = nil } })) {
+            Button("OK") { model.message = nil }
+        } message: { Text(model.message ?? "") }
     }
 }

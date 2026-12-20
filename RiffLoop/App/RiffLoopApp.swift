@@ -25,10 +25,7 @@ struct RiffLoopApp: App {
                 .sheet(item: $model.share) { files in
                     ActivitySheet(urls: files.urls)
                 }
-                .alert("Riff Loop", isPresented: Binding(get: { model.message != nil },
-                                                        set: { if !$0 { model.message = nil } })) {
-                    Button("OK") { model.message = nil }
-                } message: { Text(model.message ?? "") }
+
         }
     }
 }

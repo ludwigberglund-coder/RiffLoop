@@ -1,4 +1,5 @@
 import Foundation
+import AVFoundation
 import RiffKernel
 
 // End-to-end tests across Swift transport, C++ render callbacks and the
@@ -217,6 +218,108 @@ func driftAndBenchmark() throws {
     times.sort()
     print("20,000 × 128 frames, 8 tracks + mic ring + click + 3 ms seam + limiter (µs): median", Double(times[10_000])/1000, "p99", Double(times[19_800])/1000, "max", Double(times.last!)/1000)
 }
+func inputAlignmentAndBufferLifetime() throws {
+    let e = LoopRenderer(sampleRate: 48_000)
+    try e.update(project(), clips: [:])
+    // A previous slower playback pull left the input ring ahead by 512
+    // samples. The next take must start with the latest input quantum.
+    let backlog = [Float](repeating: 0.125, count: 512)
+    rl_input(e.kernel, backlog, backlog, 512)
+    try e.begin(frames: 4, latency: 0, beats: 0, quantize: false, cycles: 0)
+    _ = process(e,[0,0,1,0])
+    let (fresh,_) = e.completed(e.read())!
+    precondition(fresh.samples == [0,0,0,0,1,1,0,0])
+    e.cancel()
+    _ = idle(e, 0)
+    rl_inputRate(e.kernel, 24_000)
+    let input: [Float] = [1,0,0]
+    let right: [Float] = [0,0,1]
+    try e.begin(frames: 5, latency: 0, beats: 0, quantize: false, cycles: 0)
+    rl_input(e.kernel,input,right,3)
+    var l = [Float](repeating: 0,count: 5), r = l
+    e.render(left: &l,right: &r,frames: 5)
+    let (converted,_) = e.completed(e.read())!
+    precondition(converted.samples == [1,0,0.5,0,0,0,0,0.5,0,1])
+    e.cancel()
+    rl_inputRate(e.kernel, 48_000)
+    // Queue many mix replacements between render callbacks. Release
+    // superseded clips only after the new revision crosses the mailbox.
+    var p = project()
+    p.loopFrames = 7
+    for i in 1...4096 {
+        let id = UUID()
+        let gain = Float(i % 27) / 32
+        let clip = Clip(samples: [Float](repeating: 1,count: 14))
+        p.tracks = [Track(clipID: id, name: "test", color: 0, volume: gain, end: 7)]
+        try e.update(p, clips: [id: clip])
+        _ = e.read()
+        if i%64 == 0 {
+            e.play()
+            precondition(idle(e,128).allSatisfy { $0 == gain })
+            _ = e.read()
+        }
+    }
+}
+
+func metronomeContinuity() throws {
+    let e = LoopRenderer(sampleRate: 8_000)
+    var p = project()
+    p.sampleRate = 8_000
+    p.metronome = true
+    try e.update(p, clips: [:])
+    try e.begin(frames: 5003, latency: 0, beats: 0, quantize: false, cycles: 0)
+    let signal = idle(e, 5003) + idle(e, 4999) + idle(e, 6000)
+    let beats = signal.indices.filter { signal[$0] != 0 && ($0 == 0 || signal[$0-1] == 0) }
+    precondition(beats == [0,4000,8000,12000,16000])
+    print("Non-grid loop (5,003 frames): metronome onsets",beats)
+}
+
+func verifyBypass() throws {
+    let renderer = LoopRenderer(sampleRate: 48_000)
+    var p = project()
+    let id = UUID()
+    p.loopFrames = 257
+    p.tracks = [Track(clipID: id,name: "impulse",color: 0,volume: 1,end: p.loopFrames)]
+    var pcm = [Float](repeating: 0,count: p.loopFrames*2)
+    pcm[0] = 0.5
+    try renderer.update(p, clips: [id: Clip(samples: pcm)])
+    renderer.play()
+    let graph = AVAudioEngine()
+    let format = AVAudioFormat(standardFormatWithSampleRate: 48_000,channels: 2)!
+    let source = AudioEndpoints.source(renderer, format: format)
+    graph.attach(source)
+    try graph.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 128)
+    graph.connect(source, to: graph.mainMixerNode, format: format)
+    try graph.start()
+    defer { graph.stop() }
+    let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 128)!
+    var impulses = [Int]()
+    for i in 0..<32 {
+        let result = try graph.renderOffline(128, to: out)
+        precondition(result == .success && out.frameLength == 128)
+        for j in 0..<128 where abs(out.floatChannelData![0][j]) > 0.2 { impulses.append(i*128+j) }
+    }
+    print("Direct AVAudioEngine, 4,096 offline frames, source cursor",renderer.read().cursor,"impulses",impulses)
+    precondition(renderer.read().cursor == 4096 && impulses == Array(stride(from:0,to:4096,by:257)))
+    p.speed = 75
+    p.semitones = 2
+    let unit = try AudioEndpoints.route(graph, source: source, format: format, previous: nil, project: p)
+    precondition(unit?.rate == 0.75 && unit?.pitch == 200)
+    for _ in 0..<32 {
+        let result = try graph.renderOffline(128, to: out)
+        precondition(result == .success)
+    }
+    p.speed = 100
+    p.semitones = 0
+    let direct = try AudioEndpoints.route(graph, source: source, format: format, previous: unit, project: p)
+    let before = renderer.read().cursor
+    let result = try graph.renderOffline(128, to: out)
+    precondition(result == .success && direct == nil && renderer.read().cursor == before + 128)
+    print("AVAudioEngine direct → 75%, +200 cents → direct passed.")
+}
+try metronomeContinuity()
+if CommandLine.arguments.contains("--graph") { try verifyBypass() }
+try inputAlignmentAndBufferLifetime()
 try firstRecording()
 try quantization()
 try editsAndMix()

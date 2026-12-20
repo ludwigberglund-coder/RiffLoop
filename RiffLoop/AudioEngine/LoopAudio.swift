@@ -13,11 +13,12 @@ struct AudioSnapshot {
     var dropouts: UInt32 = 0
 }
 
-private enum AudioEndpoints {
+enum AudioEndpoints {
     // Construct the blocks off the main actor. The closures retain the
     // renderer for the lifetime of AVAudioEngine's render resources.
     static func source(_ renderer: LoopRenderer, format: AVAudioFormat) -> AVAudioSourceNode {
-        AVAudioSourceNode(format: format) { _, _, count, data in
+        AVAudioSourceNode(format: format) { silence, _, count, data in
+            silence.pointee = false
             let out = UnsafeMutableAudioBufferListPointer(data)
             guard out.count == 2, let left = out[0].mData, let right = out[1].mData else {
                 return kAudio_ParamError
@@ -26,6 +27,39 @@ private enum AudioEndpoints {
                       right.assumingMemoryBound(to: Float.self), Int32(count))
             return noErr
         }
+    }
+
+    /// Even in bypass the time/pitch unit may request thousands of
+    /// frames ahead. During recording, pull directly from the source.
+    static func route(_ engine: AVAudioEngine, source: AVAudioSourceNode,
+                      format: AVAudioFormat, previous: AVAudioUnitTimePitch?,
+                      project: Project) throws -> AVAudioUnitTimePitch? {
+        let neutral = project.speed == 100 && project.pitch == 0
+        if let previous, !neutral {
+            previous.rate = Float(project.speed) / 100
+            previous.pitch = project.pitch
+            return previous
+        }
+        if neutral && previous == nil { return nil }
+        engine.stop()
+        engine.disconnectNodeOutput(source)
+        if let previous { engine.detach(previous) }
+        let unit: AVAudioUnitTimePitch?
+        if neutral {
+            unit = nil
+            engine.connect(source, to: engine.mainMixerNode, format: format)
+        } else {
+            let effect = AVAudioUnitTimePitch()
+            effect.rate = Float(project.speed) / 100
+            effect.pitch = project.pitch
+            engine.attach(effect)
+            engine.connect(source, to: effect, format: format)
+            engine.connect(effect, to: engine.mainMixerNode, format: format)
+            unit = effect
+        }
+        engine.prepare()
+        try engine.start()
+        return unit
     }
 
     static func sink(_ renderer: LoopRenderer, stereo: Bool) -> AVAudioSinkNode {
@@ -48,6 +82,7 @@ final class LoopAudio {
     private(set) var latencyMS = 0.0
     private(set) var hardwareRate = 0.0
     private var engine: AVAudioEngine?
+    private var source: AVAudioSourceNode?
     private var processor: AVAudioUnitTimePitch?
     private var renderer: LoopRenderer?
     private var preferences = Preferences()
@@ -61,12 +96,16 @@ final class LoopAudio {
         self.preferences = preferences
         let engine = AVAudioEngine()
         let renderer = LoopRenderer(sampleRate: sampleRate)
-        let pitch = AVAudioUnitTimePitch()
-        pitch.bypass = true
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
         inputEnabled = AVAudioApplication.shared.recordPermission == .granted
         let route = try AudioRoute.activate(preferences, input: inputEnabled)
+        defer {
+            if self.engine == nil {
+                try? session.setActive(false, options: [.notifyOthersOnDeactivation])
+            }
+        }
+        inputEnabled = inputEnabled && route.channels > 0
         hardwareRate = route.rate
         safeMonitoring = route.safeMonitoring
         latencyMS = (session.outputLatency + session.inputLatency + session.ioBufferDuration) * 1_000
@@ -79,7 +118,7 @@ final class LoopAudio {
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0,
-                  format.commonFormat == .pcmFormatFloat32, !format.isInterleaved else {
+                  format.commonFormat == .pcmFormatFloat32, format.channelCount == 1 || !format.isInterleaved else {
                 throw LoopError.route
             }
             rl_inputRate(renderer.kernel, format.sampleRate)
@@ -92,31 +131,27 @@ final class LoopAudio {
               engine.outputNode.inputFormat(forBus: 0).sampleRate > 0 else { throw LoopError.route }
         let source = AudioEndpoints.source(renderer, format: format)
         engine.attach(source)
-        engine.attach(pitch)
-        engine.connect(source, to: pitch, format: format)
-        engine.connect(pitch, to: engine.mainMixerNode, format: format)
+        engine.connect(source, to: engine.mainMixerNode, format: format)
         engine.prepare()
         try engine.start()
         self.engine = engine
         self.renderer = renderer
-        processor = pitch
+        self.source = source
         #if os(iOS)
         observeRoute(route, engine: engine)
         #endif
     }
 
     func sync(_ project: Project, clips: [UUID: Clip]) throws {
-        guard let renderer else { throw LoopError.unavailable }
+        guard let renderer, let engine, let source else { throw LoopError.unavailable }
         let neutral = project.speed == 100 && project.pitch == 0
         try renderer.update(project, clips: clips,
                             monitoring: neutral && inputEnabled && safeMonitoring && preferences.monitoring)
-        self.project = project
-        if let processor {
-            let speed = Float(project.speed) / 100
-            if processor.rate != speed { processor.rate = speed }
-            if processor.pitch != project.pitch { processor.pitch = project.pitch }
-            if processor.bypass != neutral { processor.bypass = neutral }
+        if (processor == nil) != neutral || self.project.speed != project.speed || self.project.pitch != project.pitch {
+            processor = try AudioEndpoints.route(engine, source: source, format: source.outputFormat(forBus: 0),
+                                                 previous: processor, project: project)
         }
+        self.project = project
     }
 
     func record(cycles: Int, maxFrames: Int) throws {
@@ -186,6 +221,7 @@ final class LoopAudio {
         engine = nil
         renderer = nil
         processor = nil
+        source = nil
         inputEnabled = false
     }
 
@@ -195,16 +231,17 @@ final class LoopAudio {
             AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification,
             AVAudioSession.mediaServicesWereResetNotification, .AVAudioEngineConfigurationChange
         ]
+        let expected = ObjectIdentifier(engine)
         for name in notifications {
             let object = name == .AVAudioEngineConfigurationChange ? engine : nil
             let observer = NotificationCenter.default.addObserver(forName: name, object: object,
-                                                                  queue: .main) { [weak self, weak engine] note in
+                                                                  queue: .main) { [weak self] note in
                 if name == AVAudioSession.interruptionNotification,
                    let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                    type != AVAudioSession.InterruptionType.began.rawValue { return }
                 Task { @MainActor in
-                    guard let self, let engine, engine === self.engine else { return }
-                    if name == AVAudioSession.routeChangeNotification,
+                    guard let self, let engine = self.engine, ObjectIdentifier(engine) == expected else { return }
+                    if name == AVAudioSession.routeChangeNotification || name == .AVAudioEngineConfigurationChange,
                        route == AudioRoute(.sharedInstance()), engine.isRunning { return }
                     let message = self.preferences.english
                         ? "Audio interrupted or device changed. Press play or record to reconnect."
