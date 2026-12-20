@@ -10,7 +10,7 @@ Tryck på värdena för BPM, tonart, hastighet eller taktart för att öppna tem
 | --- | --- | --- |
 | Röd cirkel | Redo | Starta första tagningen |
 | Orange siffra eller punkter | Inräkning eller väntan | Avbryt |
-| Röd fyrkant | Första tagningen pågår | Slut loopen |
+| Röd fyrkant | Första tagningen pågår | Avsluta tagningen och börja loopa |
 | Grönt plus | Uppspelning | Lägg till ett spår |
 | Gröna pilar | Uppspelning med valt spår | Spela in en ny tagning på valt spår |
 | Orange fyrkant | Pålägg pågår | Avsluta pålägget |
@@ -36,3 +36,7 @@ I liggande läge ligger transporten bredvid spåren. Pedal Mode förstorar knapp
 Statiska SwiftUI-vyer har granskats med ImageRenderer på Mac för den tomma studion och Pedal Mode i stående och liggande format. En separat provvy med konstruerade toppvärden användes för att granska spåren eftersom rullvyn inte återgavs i ImageRenderer. Dessa kontroller täcker inte interaktion eller faktisk iOS-layout.
 
 Verifiera särskilt på iPhone med stor text, VoiceOver och minskad rörelse. Kontrollera åtkomst till alla knappar med åtta spår, med långt projektnamn och när tangentbordet är öppet. Testa också att delningsbladet visas först när exportmenyn stängts.
+
+## Granskade simulatorbilder
+
+I GitHub Actions öppnades studion och Pedal Mode, telefonen roterades och pedalläget stängdes i ett gränssnittstest. [Studion](Docs/Simulator/Studio.png) och [liggande Pedal Mode](Docs/Simulator/Pedal.png) är skärmbilder från iPhone 17 Pro Max med iOS 26.4.1 i simulatorn. De visar ett tomt projekt. Den inspelade studion med flera spår behöver även bedömas under spel på telefonen.
