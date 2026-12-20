@@ -18,6 +18,7 @@ struct Track: Identifiable, Codable, Equatable, Sendable {
     var start = 0
     var end: Int // exclusive source frame
     var offset = 0 // signed delay in frames
+    var originalOffset: Int? = nil
     var fadeIn = 0 // frames
     var fadeOut = 0
     var cycles = 1 // repeat after this many master loops

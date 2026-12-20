@@ -1,0 +1,347 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		92EA6E1B8284FA560CC126D9 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_VERSION = 5.0;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(SRCROOT)/RiffLoop/LoopEngine/include", );
+				TARGETED_DEVICE_FAMILY = 1;
+				CODE_SIGN_STYLE = Automatic;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				MARKETING_VERSION = 1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				ONLY_ACTIVE_ARCH = YES;
+			};
+			name = Debug;
+		};
+		07549590EF85DEABD000E993 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_VERSION = 5.0;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(SRCROOT)/RiffLoop/LoopEngine/include", );
+				TARGETED_DEVICE_FAMILY = 1;
+				CODE_SIGN_STYLE = Automatic;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				MARKETING_VERSION = 1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+			};
+			name = Release;
+		};
+		C5B10440BD6D720588720327 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (92EA6E1B8284FA560CC126D9, 07549590EF85DEABD000E993, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2E6303EB7954D7835677BC20 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = RiffLoop.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		21BF6B79669A16DDC1B82A92 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = RiffLoop;
+			sourceTree = "<group>";
+			explicitFileTypes = {
+			};
+			explicitFolders = ();
+		};
+		2780E125AA83F3C161083CB3 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		291D81BE3B09D00B4643AE4A = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5935B6CA630FE0EBB9AB3A71 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		15E59272DB87BE0CC306F29D = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = se.ludwigberglund.RiffLoop;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				OTHER_LDFLAGS = ("$(inherited)", "-lc++", );
+			};
+			name = Debug;
+		};
+		BBF8108C31AF08028FBCD8C1 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = se.ludwigberglund.RiffLoop;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				OTHER_LDFLAGS = ("$(inherited)", "-lc++", );
+			};
+			name = Release;
+		};
+		1EC950EE0EF6AABCBACADD59 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (15E59272DB87BE0CC306F29D, BBF8108C31AF08028FBCD8C1, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DB0FCEEA6E50CC3D2E463D28 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1EC950EE0EF6AABCBACADD59;
+			buildPhases = (2780E125AA83F3C161083CB3, 291D81BE3B09D00B4643AE4A, 5935B6CA630FE0EBB9AB3A71, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (21BF6B79669A16DDC1B82A92, );
+			name = RiffLoop;
+			productName = RiffLoop;
+			productReference = 2E6303EB7954D7835677BC20;
+			productType = "com.apple.product-type.application";
+		};
+		2E7DFF8A95A1B65DA1DFAA12 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = RiffLoopTests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		D1570FD84E8307FD8D69741C = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = RiffLoopTests;
+			sourceTree = "<group>";
+			explicitFileTypes = {
+			};
+			explicitFolders = ();
+		};
+		A8AE7986B41893CAA2F1BDE7 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		096DCFECE48D9C7BF16F4D0B = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		34F4D457762B5124E74C747A = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B32A6DF8CAF6031F80AA3CDD = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0;
+			proxyType = 1;
+			remoteGlobalIDString = DB0FCEEA6E50CC3D2E463D28;
+			remoteInfo = RiffLoop;
+		};
+		82AA6FE6FC981B6F7B5E5467 = {
+			isa = PBXTargetDependency;
+			target = DB0FCEEA6E50CC3D2E463D28;
+			targetProxy = B32A6DF8CAF6031F80AA3CDD;
+		};
+		B1B13A1800D8CEA99FC7B1D9 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = se.ludwigberglund.RiffLoopTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = YES;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RiffLoop.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/RiffLoop";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+			};
+			name = Debug;
+		};
+		42C1478A2349B642E75B5897 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = se.ludwigberglund.RiffLoopTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = YES;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RiffLoop.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/RiffLoop";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+			};
+			name = Release;
+		};
+		105FA124634964A8943FE1A1 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (B1B13A1800D8CEA99FC7B1D9, 42C1478A2349B642E75B5897, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7D885F5A2099758754634034 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 105FA124634964A8943FE1A1;
+			buildPhases = (A8AE7986B41893CAA2F1BDE7, 096DCFECE48D9C7BF16F4D0B, 34F4D457762B5124E74C747A, );
+			buildRules = ();
+			dependencies = (82AA6FE6FC981B6F7B5E5467, );
+			fileSystemSynchronizedGroups = (D1570FD84E8307FD8D69741C, );
+			name = RiffLoopTests;
+			productName = RiffLoopTests;
+			productReference = 2E7DFF8A95A1B65DA1DFAA12;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		5B2791D742E0D9F13A4FF62E = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = RiffLoopUITests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		A07901B5D5859B82B9AF8FA6 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = RiffLoopUITests;
+			sourceTree = "<group>";
+			explicitFileTypes = {
+			};
+			explicitFolders = ();
+		};
+		509113C81642A474A0DD259A = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2037AD6BAD7BC70CA800518D = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3D4205A4380F4375755CCCDC = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1EB8A9B842175F8E343263EC = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0;
+			proxyType = 1;
+			remoteGlobalIDString = DB0FCEEA6E50CC3D2E463D28;
+			remoteInfo = RiffLoop;
+		};
+		B3B68A12CCE4E299509617AE = {
+			isa = PBXTargetDependency;
+			target = DB0FCEEA6E50CC3D2E463D28;
+			targetProxy = 1EB8A9B842175F8E343263EC;
+		};
+		7A40BAE674BD86AF0872A76F = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = se.ludwigberglund.RiffLoopUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = YES;
+				TEST_TARGET_NAME = RiffLoop;
+			};
+			name = Debug;
+		};
+		62DD5FFB177D8948FE091ED4 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = se.ludwigberglund.RiffLoopUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = YES;
+				TEST_TARGET_NAME = RiffLoop;
+			};
+			name = Release;
+		};
+		B8C0CBE8949E8C4AB803221B = {
+			isa = XCConfigurationList;
+			buildConfigurations = (7A40BAE674BD86AF0872A76F, 62DD5FFB177D8948FE091ED4, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4B5636D3E283D2423A5CD78A = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B8C0CBE8949E8C4AB803221B;
+			buildPhases = (509113C81642A474A0DD259A, 2037AD6BAD7BC70CA800518D, 3D4205A4380F4375755CCCDC, );
+			buildRules = ();
+			dependencies = (B3B68A12CCE4E299509617AE, );
+			fileSystemSynchronizedGroups = (A07901B5D5859B82B9AF8FA6, );
+			name = RiffLoopUITests;
+			productName = RiffLoopUITests;
+			productReference = 5B2791D742E0D9F13A4FF62E;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		FBDC4F23F93125BBEEAE800C = {
+			isa = PBXGroup;
+			children = (2E6303EB7954D7835677BC20, 2E7DFF8A95A1B65DA1DFAA12, 5B2791D742E0D9F13A4FF62E, );
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B28B7AF69320201D1CF206EB = {
+			isa = PBXGroup;
+			children = (21BF6B79669A16DDC1B82A92, D1570FD84E8307FD8D69741C, A07901B5D5859B82B9AF8FA6, FBDC4F23F93125BBEEAE800C, );
+			sourceTree = "<group>";
+		};
+		98F54143AB4E86B28C3AFEE0 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1620;
+				LastUpgradeCheck = 1620;
+				TargetAttributes = {
+					DB0FCEEA6E50CC3D2E463D28 = {
+						CreatedOnToolsVersion = 16.2;
+					};
+					7D885F5A2099758754634034 = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = DB0FCEEA6E50CC3D2E463D28;
+					};
+					4B5636D3E283D2423A5CD78A = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = DB0FCEEA6E50CC3D2E463D28;
+					};
+				};
+			};
+			buildConfigurationList = C5B10440BD6D720588720327;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, sv, Base, );
+			mainGroup = B28B7AF69320201D1CF206EB;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = FBDC4F23F93125BBEEAE800C;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (DB0FCEEA6E50CC3D2E463D28, 7D885F5A2099758754634034, 4B5636D3E283D2423A5CD78A, );
+		};
+	};
+	rootObject = 98F54143AB4E86B28C3AFEE0;
+}

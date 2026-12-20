@@ -1,0 +1,4 @@
+module RiffKernel {
+    header "RiffKernel.h"
+    export *
+}
